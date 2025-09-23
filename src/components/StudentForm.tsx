@@ -1,49 +1,144 @@
 import {
   Button,
+  FormControl,
+  FormHelperText,
   MenuItem,
   Select,
   TextField,
   type SelectChangeEvent,
-} from '@mui/material';
+} from "@mui/material";
 
-import React from 'react';
-import type { Student } from '../utils/types';
+import React from "react";
+import type { Student } from "../utils/types";
 
 interface StudentFormProps {
   onSubmit: (student: Student) => void;
+  students?: Student[]; // dùng để kiểm tra trùng id, name
+  editing?: Student | null; // chế độ sửa nếu có
 }
 
-type InputChangeEvent = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
+type InputChangeEvent = React.ChangeEvent<
+  HTMLInputElement | HTMLTextAreaElement
+>;
 type FormChangeEvent = InputChangeEvent | SelectChangeEvent;
 
-const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
+const StudentForm: React.FC<StudentFormProps> = ({
+  onSubmit,
+  students = [],
+  editing,
+}) => {
   const [form, setForm] = React.useState<Student>({
-    id: 'SV001',
-    name: 'Nguyễn Văn A',
+    id: "SV001",
+    name: "Nguyễn Văn A",
     age: 20,
-    gender: 'Nam',
-    birthday: '2025-11-11',
-    hometown: 'Hà Nội',
-    address: 'Hà Nội',
+    gender: "Nam",
+    birthday: "2025-11-11",
+    hometown: "Hà Nội",
+    address: "Hà Nội",
   });
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const idInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // Khi chọn bản ghi để sửa, đổ dữ liệu vào form
+  React.useEffect(() => {
+    if (editing) {
+      setForm({
+        id: editing.id,
+        name: editing.name,
+        age: editing.age,
+        gender: editing.gender,
+        birthday: editing.birthday || "",
+        hometown: editing.hometown || "",
+        address: editing.address || "",
+      });
+      setErrors({});
+    }
+  }, [editing]);
 
   const handleChange = (e: FormChangeEvent) => {
     const { name, value } = e.target;
-    setForm({ ...form, [name]: value });
+    setForm({
+      ...form,
+      [name]: name === "age" ? Number(value) : value,
+    });
+  };
+
+  const validate = (): Record<string, string> => {
+    const newErrors: Record<string, string> = {};
+
+    // Mã sinh viên
+    if (!form.id?.trim()) {
+      newErrors.id = "Mã sinh viên không được để trống";
+    } else if (
+      students.some(
+        (s) =>
+          s.id.trim().toLowerCase() === form.id.trim().toLowerCase() &&
+          (!editing || s.id !== editing.id)
+      )
+    ) {
+      newErrors.id = "Mã sinh viên không được phép trùng";
+    }
+
+    // Tên sinh viên
+    if (!form.name?.trim()) {
+      newErrors.name = "Tên sinh viên không được để trống";
+    } else if (
+      students.some(
+        (s) =>
+          (s.name || "").trim().toLowerCase() ===
+            form.name.trim().toLowerCase() &&
+          (!editing || s.id !== editing.id)
+      )
+    ) {
+      newErrors.name = "Tên sinh viên không được phép trùng";
+    }
+
+    // Tuổi
+    if (form.age === undefined || form.age === null || Number.isNaN(form.age)) {
+      newErrors.age = "Tuổi không được để trống";
+    } else if (Number(form.age) <= 0) {
+      newErrors.age = "Tuổi phải lớn hơn 0";
+    }
+
+    // Ngày sinh
+    if (!form.birthday || !form.birthday.trim()) {
+      newErrors.birthday = "Ngày sinh không được để trống";
+    } else if (new Date(form.birthday) > new Date()) {
+      newErrors.birthday = "Ngày sinh không được là ngày trong tương lai";
+    }
+
+    // Nơi sinh
+    if (!form.hometown?.trim()) {
+      newErrors.hometown = "Nơi sinh không được để trống";
+    }
+
+    // Địa chỉ
+    if (!form.address?.trim()) {
+      newErrors.address = "Địa chỉ không được để trống";
+    }
+
+    return newErrors;
   };
 
   const handleSubmit = () => {
-    if (!form.id || !form.name) return;
+    const newErrors = validate();
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
     onSubmit(form);
+
     setForm({
-      id: '',
-      name: '',
+      id: "",
+      name: "",
       age: 0,
-      gender: 'Nam',
-      birthday: '',
-      hometown: '',
-      address: '',
+      gender: "Nam",
+      birthday: "",
+      hometown: "",
+      address: "",
     });
+    // Xóa lỗi và focus về ô mã SV
+    setErrors({});
+    idInputRef.current?.focus();
   };
 
   return (
@@ -55,7 +150,10 @@ const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
           name="id"
           value={form.id}
           onChange={handleChange}
+          inputRef={idInputRef}
           fullWidth
+          error={Boolean(errors.id)}
+          helperText={errors.id}
         />
         <TextField
           label="Tên sinh viên"
@@ -63,6 +161,8 @@ const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
           value={form.name}
           onChange={handleChange}
           fullWidth
+          error={Boolean(errors.name)}
+          helperText={errors.name}
         />
         <TextField
           label="Tuổi"
@@ -71,11 +171,21 @@ const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
           value={form.age}
           onChange={handleChange}
           fullWidth
+          error={Boolean(errors.age)}
+          helperText={errors.age}
         />
-        <Select name="gender" value={form.gender} onChange={handleChange} fullWidth>
-          <MenuItem value="Nam">Nam</MenuItem>
-          <MenuItem value="Nữ">Nữ</MenuItem>
-        </Select>
+        <FormControl fullWidth>
+          <Select
+            name="gender"
+            value={form.gender}
+            onChange={handleChange}
+            fullWidth
+          >
+            <MenuItem value="Nam">Nam</MenuItem>
+            <MenuItem value="Nữ">Nữ</MenuItem>
+          </Select>
+          <FormHelperText></FormHelperText>
+        </FormControl>
         <TextField
           type="date"
           label="Ngày sinh"
@@ -84,6 +194,8 @@ const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
           onChange={handleChange}
           fullWidth
           InputLabelProps={{ shrink: true }}
+          error={Boolean(errors.birthday)}
+          helperText={errors.birthday}
         />
         <TextField
           label="Nơi sinh"
@@ -91,6 +203,8 @@ const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
           value={form.hometown}
           onChange={handleChange}
           fullWidth
+          error={Boolean(errors.hometown)}
+          helperText={errors.hometown}
         />
         <TextField
           label="Địa chỉ"
@@ -98,6 +212,8 @@ const StudentForm: React.FC<StudentFormProps> = ({ onSubmit }) => {
           value={form.address}
           onChange={handleChange}
           fullWidth
+          error={Boolean(errors.address)}
+          helperText={errors.address}
         />
         <Button variant="contained" color="primary" onClick={handleSubmit}>
           Submit
